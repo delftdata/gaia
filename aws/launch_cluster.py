@@ -146,7 +146,7 @@ sudo -u ubuntu -i bash <<'EOF_USER'
 echo "alias python=python3.8" >> ~/.bashrc
 
 # Clone and Checkout
-git clone https://{username}:{token}@github.com/delftdata/Detock.git /home/ubuntu/Detock
+git clone https://{username}:{token}@github.com/username/Detock.git /home/ubuntu/Detock
 cd /home/ubuntu/Detock
 git checkout before-bsc-merges
 
