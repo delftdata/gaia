@@ -25,9 +25,15 @@ COPY . .
 
 # --- Build ---
 # Adjust path if needed
-RUN g++ -std=c++17 benchmark_crdb.cpp \
+RUN g++ -std=c++17 crdb/benchmark_crdb.cpp \
     -o benchmark_crdb \
     -lpqxx -lpq -lglog -lgflags -pthread
+
+# Build Detock with CRDB Benchmarks
+RUN cmake -B build -DBUILD_CRDB_BENCHMARKS=ON -DBUILD_SLOG_TESTS=OFF -DBUILD_SLOG_CLIENT=OFF
+RUN cmake --build build --target benchmark_benchx_crdb -j$(nproc)
+# Move it so it can be executed easily
+RUN mv build/crdb/benchmark_benchx_crdb . || mv build/benchmark_benchx_crdb .
 
 # --- Default runtime flags ---
 ENV GLOG_logtostderr=1

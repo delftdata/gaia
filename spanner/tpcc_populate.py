@@ -1,25 +1,48 @@
+import concurrent.futures
+import datetime
+import logging
+import multiprocessing
 import os
 import random
 import string
-import uuid
 import time
-import datetime
-import concurrent.futures
-from google.cloud import spanner
+import uuid
+
+# Suppress google spanner session info logs and gRPC spam
+os.environ["GRPC_VERBOSITY"] = "ERROR"
+logging.getLogger("google.cloud").setLevel(logging.WARNING)
+logging.getLogger("google.api_core").setLevel(logging.WARNING)
+logging.getLogger("google.cloud.spanner_v1").setLevel(logging.WARNING)
+logging.getLogger("google.cloud.spanner_v1.pool").setLevel(logging.WARNING)
+logging.getLogger("google.cloud.spanner_v1.session").setLevel(logging.WARNING)
+
 from google.auth.credentials import AnonymousCredentials
+from google.cloud import spanner
+
+
+def log_print(msg):
+    t = datetime.datetime.now().strftime("%H:%M:%S")
+    print(f"[{t}] {msg}")
 
 # TPC-C spec constants
 ITEMS_COUNT = 100000
 DISTRICTS_PER_WAREHOUSE = 10
 CUSTOMERS_PER_DISTRICT = 3000
 
+_A_POOL = string.ascii_letters + string.digits
+_N_POOL = string.digits
+_LARGE_A_POOL = ''.join(random.choices(_A_POOL, k=1000000))
+_LARGE_N_POOL = ''.join(random.choices(_N_POOL, k=1000000))
+
 def random_astring(min_len, max_len):
     length = random.randint(min_len, max_len)
-    return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
+    start = random.randint(0, len(_LARGE_A_POOL) - length - 1)
+    return _LARGE_A_POOL[start:start+length]
 
 def random_nstring(min_len, max_len):
     length = random.randint(min_len, max_len)
-    return ''.join(random.choices(string.digits, k=length))
+    start = random.randint(0, len(_LARGE_N_POOL) - length - 1)
+    return _LARGE_N_POOL[start:start+length]
 
 def make_c_last(num):
     syllables = ["BAR", "OUGHT", "ABLE", "PRI", "PRES", "ESE", "ANTI", "CALLY", "ATION", "EING"]
@@ -31,7 +54,7 @@ def NURand(A, x, y):
     return (((random.randint(0, A) | random.randint(x, y)) + C) % (y - x + 1)) + x
 
 def populate_items(database):
-    print("Populating items (100k)...")
+    log_print("Populating Item table (100k)...")
     columns = ("i_id", "i_im_id", "i_name", "i_price", "i_data")
     batch_size = 3000
     for offset in range(0, ITEMS_COUNT, batch_size):
@@ -49,7 +72,7 @@ def populate_items(database):
                     i_data = i_data[:pos] + "ORIGINAL" + i_data[pos+8:]
                 values.append((i_id, i_im_id, i_name, i_price, i_data))
             batch.insert_or_update(table="item", columns=columns, values=values)
-    print("Items populated.")
+    log_print("Item table populated!")
 
 def populate_warehouse_and_districts(w_id, database):
     # 1 Warehouse
@@ -86,13 +109,18 @@ def populate_warehouse_and_districts(w_id, database):
             values.append((w_id, d_id, d_name, d_street_1, d_street_2, d_city, d_state, d_zip, d_tax, d_ytd, d_next_o_id))
         batch.insert_or_update(table="district", columns=columns, values=values)
 
-def populate_stock_for_warehouse(w_id, database):
+def worker_populate_stock_chunk(w_id, start_item, end_item, primary_ip, project, instance, db_name, port):
+    os.environ["SPANNER_EMULATOR_HOST"] = f"{primary_ip}:{port}"
+    client = spanner.Client(project=project, credentials=AnonymousCredentials())
+    inst = client.instance(instance)
+    database = inst.database(db_name)
+    
     columns = ("s_w_id", "s_i_id", "s_quantity", "s_dist_01", "s_dist_02", "s_dist_03", "s_dist_04", "s_dist_05", "s_dist_06", "s_dist_07", "s_dist_08", "s_dist_09", "s_dist_10", "s_ytd", "s_order_cnt", "s_remote_cnt", "s_data")
     batch_size = 1000
-    for offset in range(0, ITEMS_COUNT, batch_size):
+    for offset in range(start_item, end_item, batch_size):
         with database.batch() as batch:
             values = []
-            for i in range(offset, min(offset + batch_size, ITEMS_COUNT)):
+            for i in range(offset, min(offset + batch_size, end_item)):
                 s_i_id = i + 1
                 s_quantity = random.randint(10, 100)
                 dists = [random_astring(24, 24) for _ in range(10)]
@@ -107,7 +135,12 @@ def populate_stock_for_warehouse(w_id, database):
                 values.append((w_id, s_i_id, s_quantity, *dists, s_ytd, s_order_cnt, s_remote_cnt, s_data))
             batch.insert_or_update(table="stock", columns=columns, values=values)
 
-def populate_customers_for_district(w_id, d_id, database):
+def worker_populate_customers_for_district(w_id, d_id, primary_ip, project, instance, db_name, port):
+    os.environ["SPANNER_EMULATOR_HOST"] = f"{primary_ip}:{port}"
+    client = spanner.Client(project=project, credentials=AnonymousCredentials())
+    inst = client.instance(instance)
+    database = inst.database(db_name)
+    
     c_cols = ("c_w_id", "c_d_id", "c_id", "c_first", "c_middle", "c_last", "c_street_1", "c_street_2", "c_city", "c_state", "c_zip", "c_phone", "c_since", "c_credit", "c_credit_lim", "c_discount", "c_balance", "c_ytd_payment", "c_payment_cnt", "c_delivery_cnt", "c_data")
     h_cols = ("h_uuid", "h_c_id", "h_c_d_id", "h_c_w_id", "h_d_id", "h_w_id", "h_date", "h_amount", "h_data")
     
@@ -152,7 +185,12 @@ def populate_customers_for_district(w_id, d_id, database):
             batch.insert_or_update(table="customer", columns=c_cols, values=c_values)
             batch.insert_or_update(table="history", columns=h_cols, values=h_values)
 
-def populate_orders_for_district(w_id, d_id, database):
+def worker_populate_orders_for_district(w_id, d_id, primary_ip, project, instance, db_name, port):
+    os.environ["SPANNER_EMULATOR_HOST"] = f"{primary_ip}:{port}"
+    client = spanner.Client(project=project, credentials=AnonymousCredentials())
+    inst = client.instance(instance)
+    database = inst.database(db_name)
+    
     o_cols = ("o_w_id", "o_d_id", "o_id", "o_c_id", "o_entry_d", "o_carrier_id", "o_ol_cnt", "o_all_local")
     no_cols = ("no_w_id", "no_d_id", "no_o_id")
     ol_cols = ("ol_w_id", "ol_d_id", "ol_o_id", "ol_number", "ol_i_id", "ol_supply_w_id", "ol_delivery_d", "ol_quantity", "ol_amount", "ol_dist_info")
@@ -203,17 +241,14 @@ def worker_populate_warehouse(w_id, primary_ip, project, instance, db_name, port
     
     start_time = time.time()
     try:
+        # We only do the warehouse and district rows here
         populate_warehouse_and_districts(w_id, database)
-        populate_stock_for_warehouse(w_id, database)
-        for d_id in range(1, DISTRICTS_PER_WAREHOUSE + 1):
-            populate_customers_for_district(w_id, d_id, database)
-            populate_orders_for_district(w_id, d_id, database)
-        print(f"Warehouse {w_id} populated in {time.time()-start_time:.1f}s")
+        log_print(f"Warehouse and districts {w_id} populated in {time.time()-start_time:.1f}s")
     except Exception as e:
-        print(f"Error populating warehouse {w_id}: {e}")
+        log_print(f"Error populating warehouse {w_id}: {e}")
 
 def create_tpcc_schema(database):
-    print("Creating TPC-C Schema on Spanner...")
+    log_print("Creating TPC-C Schema on Spanner...")
     ddl = [
         "CREATE TABLE warehouse ( w_id INT64 NOT NULL, w_name STRING(10), w_street_1 STRING(20), w_street_2 STRING(20), w_city STRING(20), w_state STRING(2), w_zip STRING(9), w_tax FLOAT64, w_ytd FLOAT64 ) PRIMARY KEY (w_id)",
         "CREATE TABLE district ( d_w_id INT64 NOT NULL, d_id INT64 NOT NULL, d_name STRING(10), d_street_1 STRING(20), d_street_2 STRING(20), d_city STRING(20), d_state STRING(2), d_zip STRING(9), d_tax FLOAT64, d_ytd FLOAT64, d_next_o_id INT64 ) PRIMARY KEY (d_w_id, d_id)",
@@ -231,32 +266,54 @@ def create_tpcc_schema(database):
     try:
         operation = database.update_ddl(ddl)
         operation.result(300)
-        print("TPC-C Schema created successfully.")
+        log_print("TPC-C Schema created successfully.")
     except Exception as e:
-        print(f"TPC-C Schema update message (may already exist): {e}")
+        log_print(f"TPC-C Schema update message (may already exist): {e}")
 
-def run_tpcc_population(primary_ip, warehouse_count, project, instance, db_name, port):
-    print(f"--- Populating TPC-C: {warehouse_count} warehouses ---")
+def run_tpcc_population(primary_ip, warehouse_count, project, instance, db_name, port, start_warehouse=1):
+    log_print(f"--- Populating TPC-C: {warehouse_count} warehouses ---")
     os.environ["SPANNER_EMULATOR_HOST"] = f"{primary_ip}:{port}"
     client = spanner.Client(project=project, credentials=AnonymousCredentials())
     inst = client.instance(instance)
     database = inst.database(db_name)
     
-    create_tpcc_schema(database)
-    populate_items(database)
+    if start_warehouse == 1:
+        create_tpcc_schema(database)
+        populate_items(database)
+    else:
+        log_print(f"Resuming from warehouse {start_warehouse}...")
     
-    # We use ThreadPoolExecutor to populate warehouses in parallel. 
-    max_workers = min(16, warehouse_count)
-    print(f"Starting {max_workers} worker threads for warehouse population...")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+    # We dynamically calculate a safe memory buffer in manage_spanner.py to prevent OOMs, 
+    # so we can safely unleash full parallelism here!
+    max_workers = multiprocessing.cpu_count()
+    log_print(f"Starting {max_workers} worker processes for parallel task execution...")
+    
+    start_all = time.time()
+    
+    with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
         futures = []
-        for w_id in range(1, warehouse_count + 1):
+        for w_id in range(start_warehouse, warehouse_count + 1):
             futures.append(executor.submit(worker_populate_warehouse, w_id, primary_ip, project, instance, db_name, port))
+            
+            # Divide stock into 10 tasks of 10k items
+            for s_start in range(0, ITEMS_COUNT, 10000):
+                futures.append(executor.submit(worker_populate_stock_chunk, w_id, s_start, s_start + 10000, primary_ip, project, instance, db_name, port))
+                
+            # Distribute districts
+            for d_id in range(1, DISTRICTS_PER_WAREHOUSE + 1):
+                futures.append(executor.submit(worker_populate_customers_for_district, w_id, d_id, primary_ip, project, instance, db_name, port))
+                futures.append(executor.submit(worker_populate_orders_for_district, w_id, d_id, primary_ip, project, instance, db_name, port))
         
+        # Monitor progress
+        total_tasks = len(futures)
+        completed = 0
         for i, future in enumerate(concurrent.futures.as_completed(futures)):
             try:
                 future.result()
             except Exception as e:
-                print(f"Warehouse population failed: {e}")
+                log_print(f"Sub-task failed: {e}")
+            completed += 1
+            if completed % 100 == 0:
+                log_print(f"Progress: {completed}/{total_tasks} tasks completed. Elapsed: {time.time() - start_all:.1f}s")
             
-    print("--- TPC-C Population Complete ---")
+    log_print(f"--- TPC-C Population Complete in {time.time() - start_all:.1f}s ---")

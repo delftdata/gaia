@@ -1,0 +1,29 @@
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: crdb-jaeger
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - crdb-net
+
+  crdb-node:
+    image: cockroachdb/cockroach:v23.1.0
+    container_name: crdb-tracing-node
+    ports:
+      - "26257:26257"
+      - "8080:8080"
+    command: start-single-node --insecure
+    volumes:
+      - ./cockroach-data-tracing:/cockroach/cockroach-data
+    networks:
+      - crdb-net
+    depends_on:
+      - jaeger
+
+networks:
+  crdb-net:
+    driver: bridge

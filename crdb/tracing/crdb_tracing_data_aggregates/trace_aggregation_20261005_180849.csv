@@ -1,0 +1,89 @@
+Operation Name,Count,% Total,% Self,Avg Time (ms),Total Time (ms),Self Time (ms)
+sql txn,8578,100.00%,10.41%,4.09,35041.88,3648.28
+stats.Refresher: maybeRefreshStats,1,86.50%,85.61%,30311.47,30311.47,30000.99
+sql query,7359,80.30%,9.45%,3.82,28137.05,3312.86
+list-tenants,4114,77.52%,13.38%,6.60,27165.53,4690.02
+flow,7345,54.00%,5.56%,2.58,18921.60,1949.72
+colbatchscan,7083,47.72%,18.28%,2.36,16721.57,6406.89
+flow coordinator,7242,47.13%,0.41%,2.28,16514.12,145.07
+materializer,7043,45.76%,0.26%,2.28,16033.81,90.91
+txn coordinator send,12366,42.83%,2.84%,1.21,15007.68,996.67
+dist sender send,12366,39.98%,10.18%,1.13,14011.01,3567.24
+colindexjoin,4678,35.00%,0.19%,2.62,12264.17,67.78
+/cockroach.roachpb.Internal/Batch,12486,29.96%,29.66%,0.84,10499.28,10394.68
+optimizer,7332,17.17%,17.15%,0.82,6016.77,6008.15
+prepare stmt,6081,8.98%,8.97%,0.52,3146.26,3144.09
+expire-sessions,414,8.05%,0.77%,6.82,2822.61,270.66
+update-job,144,7.20%,0.10%,17.51,2521.91,33.48
+stmt-diag-poll,414,6.62%,1.50%,5.60,2319.13,527.09
+cancel/pause-requested,414,5.32%,0.34%,4.50,1863.63,118.85
+traced statement,277,3.90%,0.31%,4.93,1365.59,107.52
+write-job-info,151,3.65%,0.02%,8.48,1280.16,7.29
+count,875,3.62%,0.10%,1.45,1269.19,35.61
+select-job,144,3.49%,0.40%,8.49,1222.22,141.32
+run,436,2.39%,0.03%,1.92,838.34,11.20
+columnarizer,384,2.19%,0.06%,1.99,765.84,21.92
+poll-jobs-metrics-job,137,2.17%,0.26%,5.55,760.30,91.52
+write-job-info-delete,151,1.78%,0.06%,4.13,623.60,20.56
+protectedts-GetMetadata,190,1.72%,0.19%,3.18,603.61,65.14
+get-previous-timestamp,207,1.30%,0.13%,2.20,456.21,45.88
+find-scheduled-jobs,67,1.21%,0.25%,6.35,425.69,89.16
+delete range,153,1.14%,0.04%,2.60,398.10,12.46
+protectedts-GetRecords,155,1.06%,0.09%,2.39,371.07,30.71
+commit sql txn,5957,1.02%,0.40%,0.06,359.15,141.12
+write-job-info-insert,151,0.94%,0.06%,2.18,328.71,20.06
+check-claim-session,145,0.91%,0.07%,2.21,320.56,23.09
+create-stats,1,0.89%,0.00%,310.77,310.77,0.74
+create statistics,1,0.88%,0.80%,308.68,308.68,282.07
+AUTO CREATE STATS-1216171547636727809,1,0.80%,0.00%,280.36,280.36,0.75
+sample aggregator,1,0.71%,0.39%,248.78,248.78,135.17
+ordered sync,190,0.62%,0.01%,1.15,217.90,2.53
+batch flow coordinator,103,0.60%,0.00%,2.05,210.84,1.32
+timestamp-upsert-replication-constraint-stats,70,0.50%,0.04%,2.49,174.20,12.64
+get-previous-replication-constraint-stats,70,0.37%,0.05%,1.87,131.13,15.87
+sampler,1,0.34%,0.08%,119.97,119.97,28.34
+timestamp-upsert-replication-critical-localities,70,0.34%,0.03%,1.70,118.92,9.69
+local proposal,519,0.33%,0.33%,0.22,115.41,115.41
+refresh-protectedts-cache,35,0.32%,0.03%,3.16,110.63,11.37
+kv.DistSender: sending partial batch,121,0.31%,0.10%,0.88,107.08,36.02
+timestamp-upsert-replication-stats,70,0.29%,0.02%,1.45,101.75,7.66
+get-previous-replication-critical-localities,70,0.27%,0.03%,1.34,93.96,11.47
+table reader,1,0.26%,0.20%,91.63,91.63,70.66
+get-previous-replication-stats,70,0.25%,0.03%,1.24,86.94,10.36
+delete-statistics,33,0.19%,0.01%,2.05,67.77,2.29
+noop,18,0.18%,0.00%,3.47,62.39,0.26
+find-running-jobs-of-type,9,0.14%,0.01%,5.53,49.76,2.36
+insert-statistic,32,0.09%,0.00%,0.95,30.30,1.15
+rangelog-timestamp-gc,1,0.04%,0.01%,12.63,12.63,1.76
+streamer-coordinator,10,0.04%,0.00%,1.25,12.46,1.54
+error if rows,8,0.03%,0.00%,1.45,11.63,0.19
+streamer-lookup-async,10,0.03%,0.00%,1.09,10.92,0.23
+join reader,8,0.03%,0.00%,1.36,10.89,0.56
+acquire-lease,4,0.03%,0.01%,2.70,10.80,2.64
+buffer,4,0.02%,0.00%,2.03,8.13,0.34
+values,252,0.02%,0.02%,0.03,7.25,7.25
+eventlog-timestamp-gc,1,0.02%,0.00%,6.00,6.00,0.64
+validate-span-cfgs,1,0.02%,0.00%,5.87,5.87,0.25
+load-job,1,0.02%,0.00%,5.79,5.79,0.05
+sched-update,2,0.02%,0.00%,2.82,5.63,0.17
+parallel-check-runner,4,0.01%,0.00%,1.20,4.80,0.79
+web_sessions-expiresAt-gc,1,0.01%,0.00%,4.79,4.79,0.43
+job-row-insert,1,0.01%,0.00%,4.69,4.69,0.12
+get-job-info,2,0.01%,0.00%,2.27,4.54,0.02
+job-info-get,2,0.01%,0.00%,2.26,4.53,0.15
+upsert-span-cfgs,1,0.01%,0.00%,4.18,4.18,0.17
+find-scheduled-jobs-exec,2,0.01%,0.00%,2.03,4.06,0.24
+job-insert,2,0.01%,0.00%,2.01,4.01,0.14
+lookup-num-running,2,0.01%,0.00%,1.99,3.97,0.22
+serial unordered sync,1,0.01%,0.00%,3.46,3.46,0.02
+web_sessions-revokedAt-gc,1,0.01%,0.00%,3.45,3.45,0.32
+job-update,2,0.01%,0.00%,1.68,3.35,0.09
+upsert-replication-stats,2,0.01%,0.00%,1.58,3.17,0.22
+refresh-table-stats,1,0.01%,0.00%,3.08,3.08,0.53
+get-table-statistics,1,0.01%,0.00%,2.56,2.56,0.25
+job-columns-get,1,0.01%,0.00%,2.11,2.11,0.15
+load-job-query,1,0.00%,0.00%,1.20,1.20,0.06
+sql.rowPusher: send rows,1,0.00%,0.00%,0.46,0.46,0.46
+virtual table,1,0.00%,0.00%,0.42,0.42,0.04
+scan buffer,12,0.00%,0.00%,0.02,0.25,0.25
+TOTAL,116869,-,219.78%,-,273918.09,77016.41

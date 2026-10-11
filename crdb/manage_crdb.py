@@ -1,11 +1,13 @@
-import json
-import subprocess as sp
-import time
 import argparse
-import os, sys
-import psycopg2
-import io
 import concurrent.futures
+import io
+import json
+import os
+import subprocess as sp
+import sys
+import time
+
+import psycopg2
 
 TARGET_DB_NAME = "geo_bench"
 NO_REPLICAS = 3
@@ -50,7 +52,7 @@ def stop_node(ip, user, password=None):
     else:
         run_remote(ip, f"sudo {kill_cmd}", user)
     # 3. Wipe the physical data directory
-    data_path = f"/home/{user}/cockroach-data"
+    data_path = "/dev/shm/cockroach-data"
     wipe_cmd = f"rm -rf {data_path}/*"
     if password:
         run_remote(ip, f"echo {password} | sudo -S -p '' {wipe_cmd}", user)
@@ -356,7 +358,7 @@ def apply_tpcc_geo_partitioning(primary_ip, regions_list, warehouse_count=TPCC_W
 
     print("✅ TPC-C Geo-Partitioning complete.")
 
-def apply_tpcc_index_partitioning(primary_ip, regions_list, warehouse_count=TPCC_WAREHOUSE_COUNT, user=DEFAULT_USER, env='st', robust_mode=True):
+def apply_tpcc_index_partitioning(primary_ip, regions_list, warehouse_count=TPCC_WAREHOUSE_COUNT, user=DEFAULT_USER, env='st', robust_mode=True, workload='tpcc'):
     print(f"--- Action: Applying TPC-C Index Geo-Partitioning for {len(regions_list)} regions ---")
     
     num_regions = len(regions_list)
@@ -368,6 +370,10 @@ def apply_tpcc_index_partitioning(primary_ip, regions_list, warehouse_count=TPCC
         ("customer", "customer_idx", "c_w_id"), 
         ("\\\"order\\\"", "order_idx", "o_w_id")
     ]
+    
+    if workload == 'benchx':
+        index_targets.append(("history", "history_idx", "h_c_w_id"))
+
 
     for table, idx, col in index_targets:
         parts = []
@@ -426,12 +432,18 @@ def populate_db_tables(all_ips, primary_ip, workload='ycsb', env='st', regions_l
         populate_ycsb(primary_ip, user, regions_list, user, robust_mode=robust_mode, env=env)
         # We run the C++ benchmark in a separate step to give users time to inspect the cluster state after population and before the load test
         
-    elif workload == 'tpcc':
+    elif workload == 'tpcc' or workload == 'benchx':
         partition_indexes = True # We want to partition indexes for better performance, especially on larger scale factors
 
         # 1. Use the workload tool to build schema and load data
         # Note: TPC-C is heavy. Start with 100-500 warehouses for testing.
         populate_tpcc(primary_ip, user, warehouse_count=TPCC_WAREHOUSE_COUNT)
+        
+        if workload == 'benchx':
+            print("--- Action: Creating BenchX specific indexes ---")
+            idx_sql = f"USE {TARGET_DB_NAME}; CREATE INDEX IF NOT EXISTS item_idx ON item (i_name); CREATE INDEX IF NOT EXISTS history_idx ON history (h_c_w_id, h_c_d_id, h_c_id, h_w_id, h_d_id);"
+            idx_cmd = f"docker exec -i crdb-node ./cockroach sql --insecure --host={primary_ip} <<'EOF'\n{idx_sql}\nEOF"
+            run_remote(primary_ip, idx_cmd, user=user)
         
         # 2. Apply Partitioning
         # TPC-C partitioning is different! It's usually based on the 'w_id' (Warehouse ID)
@@ -439,7 +451,7 @@ def populate_db_tables(all_ips, primary_ip, workload='ycsb', env='st', regions_l
 
         if partition_indexes:
             # 3. Partition the secondary indexes for better performance (optional but recommended for TPC-C)
-            apply_tpcc_index_partitioning(primary_ip, regions_list, warehouse_count=TPCC_WAREHOUSE_COUNT, user=user, env=env, robust_mode=robust_mode)
+            apply_tpcc_index_partitioning(primary_ip, regions_list, warehouse_count=TPCC_WAREHOUSE_COUNT, user=user, env=env, robust_mode=robust_mode, workload=workload)
     else:
         print("Unsupported workload type.")
         return
@@ -496,7 +508,7 @@ def main():
     parser.add_argument('-l',  "--license", default='crdb/crdb_license.json', help="Path to crdb_license.json")
     parser.add_argument('-u',  "--user", default=DEFAULT_USER, help="SSH user")
     parser.add_argument('-e',  "--env", default="st", help="Running environment (st/aws)")
-    parser.add_argument('-w',  "--workload", default='ycsb', choices=['ycsb', 'tpcc'], help="Workload type for DB population")
+    parser.add_argument('-w',  "--workload", default='ycsb', choices=['ycsb', 'tpcc', 'benchx'], help="Workload type for DB population")
     parser.add_argument('-p',  "--password", default=None, help="Password for SSH authentication (if needed)")
     parser.add_argument('-r',  "--robust", default=True, help="Use robust geo-partitioning (with cross-region replicas) instead of max performance. Only applicable for AWS env")
     parser.add_argument('-cp', "--cpus", default=16, help="No. of CPUs to allocate per server node")
@@ -555,8 +567,8 @@ memory = 128
         if workload == 'ycsb':
             wait_for_cluster_ready(primary_ip)
     elif action == "partition":
-        if workload != 'tpcc':
-            print("Partitioning logic is currently only implemented for TPC-C. Please specify --workload tpcc to use this action.")
+        if workload not in ['tpcc', 'benchx']:
+            print("Partitioning logic is currently only implemented for TPC-C and BenchX. Please specify --workload tpcc or benchx to use this action.")
             return
         apply_tpcc_geo_partitioning(primary_ip, regions, warehouse_count=TPCC_WAREHOUSE_COUNT, user=user, env=env, robust_mode=robust_mode)
         apply_tpcc_index_partitioning(primary_ip, regions, warehouse_count=TPCC_WAREHOUSE_COUNT, user=user, env=env, robust_mode=robust_mode)

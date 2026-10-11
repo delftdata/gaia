@@ -1,10 +1,10 @@
 import argparse
-import subprocess as sp
-from datetime import datetime
-import os
-from os.path import join
-import time
 import logging
+import os
+import subprocess as sp
+import time
+from datetime import datetime
+from os.path import join
 
 VALID_ACTIONS = ['benchmark', 'collect_client', 'collect_server']
 VALID_WORKLOADS = ['ycsb', 'tpcc', 'benchx']

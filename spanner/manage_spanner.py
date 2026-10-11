@@ -1,18 +1,19 @@
-import json
-import subprocess as sp
-import time
 import argparse
-import os
-import sys
-import concurrent.futures
-import warnings
 import base64
+import concurrent.futures
+import json
+import os
+import subprocess as sp
+import sys
+import time
+import warnings
 
 # Suppress Python 3.8 deprecation warnings from Google SDK and Cryptography
 warnings.filterwarnings("ignore")
 
-import datetime
 import builtins
+import datetime
+
 
 def _custom_print(*args, **kwargs):
     timestamp = datetime.datetime.now().strftime('%H:%M:%S')
@@ -20,9 +21,10 @@ def _custom_print(*args, **kwargs):
     builtins.print(f"[{timestamp}]", *args, **kwargs)
 print = _custom_print
 
-from google.cloud import spanner
-from google.auth.credentials import AnonymousCredentials
 import socket
+
+from google.auth.credentials import AnonymousCredentials
+from google.cloud import spanner
 from tpcc_populate import run_tpcc_population
 
 TARGET_INSTANCE_ID = "default"
@@ -158,6 +160,11 @@ def start_cluster_parallel(all_ips, ip_to_region, primary_ip, image, user, passw
           
     zones_str = "\n".join(yaml_zones)
     
+    # Reserve base OS memory: minimum 4GB, scaling up for higher core counts 
+    # (e.g. 16 cores = 4GB, 32 cores = 8GB) to safely handle multiprocessing.
+    os_memory_buffer = max(4, int(cpus / 4))
+    spanner_memory = max(2, memory - os_memory_buffer)
+
     values_yaml = f"""
 deployment:
   singleServer: false
@@ -167,6 +174,10 @@ deployment:
 service:
   type: NodePort
   nodePort: 30000
+
+resources:
+  cpu: {max(1, cpus - 1)}
+  memory: {spanner_memory}Gi
 
 defaults:
   locations:
@@ -287,7 +298,8 @@ def main():
     parser.add_argument('-cp', "--cpus", type=int, default=16, help="CPUs to allocate per server node")
     parser.add_argument('-me', "--memory", type=int, default=128, help="Memory (in GB) to allocate per server node")
     parser.add_argument('-w',  "--workload", default="ycsb", choices=["ycsb", "tpcc"], help="Workload to populate")
-    parser.add_argument('-r',  "--rows", type=int, default=YCSB_ROW_COUNT, help="Number of YCSB rows (or TPCC warehouses) to populate")
+    parser.add_argument('-wc', "--workload-config", default=None, help="Path to workload config file (e.g. aws/conf_files/tpcc/aws_tpcc_spanner.conf) to parse num_records")
+    parser.add_argument('-sw', "--start-warehouse", type=int, default=1, help="Start warehouse ID to resume TPC-C population")
 
     args = parser.parse_args()
     config = args.config
@@ -298,7 +310,19 @@ def main():
     cpus = args.cpus
     memory = args.memory
     workload = args.workload
-    rows = args.rows
+    workload_config = args.workload_config
+
+    rows = 10_000_000  # Default fallback
+    if workload == "tpcc":
+        rows = 1200  # Default fallback for TPC-C
+    if workload_config and os.path.exists(workload_config):
+        with open(workload_config, 'r') as f:
+            for line in f:
+                if 'num_records:' in line:
+                    try:
+                        rows = int(line.split(':')[1].strip())
+                    except ValueError:
+                        pass
 
     with open(config) as f:
         cluster_config = json.load(f)
@@ -318,6 +342,7 @@ def main():
         # We must initialize the database only on the primary instance because they form a cluster now
         try:
             if workload == "tpcc":
+                initialize_spanner_db(primary_ip)
                 run_tpcc_population(primary_ip, rows, TARGET_PROJECT_ID, TARGET_INSTANCE_ID, TARGET_DB_NAME, SPANNER_PORT)
             else:
                 populate_ycsb(primary_ip, row_count=rows)
@@ -326,6 +351,7 @@ def main():
     elif action == "populate":
         try:
             if workload == "tpcc":
+                initialize_spanner_db(primary_ip)
                 run_tpcc_population(primary_ip, rows, TARGET_PROJECT_ID, TARGET_INSTANCE_ID, TARGET_DB_NAME, SPANNER_PORT)
             else:
                 populate_ycsb(primary_ip, row_count=rows)

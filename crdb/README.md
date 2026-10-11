@@ -1,5 +1,19 @@
 # Running the Open Source version of CRDB
 
+## Preliminaries
+
+To test CRDB, you need a license key in `crdb/crdb_license.json`. We will be using CockroachDB v23.1.0.
+
+It takes the form:
+```json
+{
+    "organization": "",
+    "key": "crl-0-<YOUR_KEY_HERE>"
+}
+```
+
+If solely used for non-commercial purposes, a free CRDB licence can be obtained from Cockroach Labs. See the [Enterprise Free](https://docs.cockroachlabs.com/docs/v26.2/licensing-faqs#obtain-a-license) license
+
 ## Setup
 
 Run `bash crdb/setup.sh` to download CRDB and installs dependencies.
@@ -21,6 +35,8 @@ Then you can rebuild:
 
 ## Launching a CRDB cluster
 
+On the ST machines:
+
 The `crdb/manage_crdb.py` script can launch and tear down a CRDB cluster
 
 `python3 crdb/manage_crdb.py --action start --config crdb/tu_cluster_crdb.json --license crdb/crdb_license.json -w ycsb -p <YOUR_PASSWORD>`
@@ -34,6 +50,13 @@ OR on AWS:
 `python3 crdb/manage_crdb.py --action stop --config aws/aws_crdb.json --license crdb/crdb_license.json -w ycsb -u ubuntu -e aws`
 
 (Note: you may need to Start, Stop, and Start again. Seems CRDB can't get past the fact that we try to add a secondary region as backup, before it's actually been created)
+
+Or locally:
+
+Start a single-node insecure CRDB cluster in Docker Desktop:
+```bash
+docker run -d --name crdb-test -p 26257:26257 -p 8080:8080 omraz/seq_eval:crdb-custom start-single-node --insecure
+```
 
 ## To prepopulate your CRDB database with YCSB data
 
@@ -86,21 +109,29 @@ UPSERT INTO usertable (ycsb_key, field0) VALUES (10, '\x01beef10');<br>
 COMMIT;<br>
 </code>
 
-To run a real benchmark, you can use the custom benchmark tool `crdb/benchmark_crdb.cpp`. Compile it with:
+To run a real benchmark, you can use the custom benchmark tools like `crdb/benchmark_benchx_crdb.cpp`.
 
-`g++ -std=c++17 crdb/benchmark_crdb.cpp -o benchmark_crdb -lpqxx -lpq -lglog`
+### Building the Benchmarks
 
-Then run the binary using:
+You can build the CRDB benchmark tools natively using CMake.
 
-`./benchmark_crdb`
+**On MacOS**:
+First, install the required dependencies (including `libpqxx` for CockroachDB connectivity):
+```bash
+brew install cmake pkg-config gnutls libpqxx
+```
+Then, compile the tools:
+```bash
+rm -rf build && mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_CRDB_BENCHMARKS=ON -DBUILD_SLOG_TESTS=OFF -DBUILD_SLOG_CLIENT=OFF
+make benchmark_benchx_crdb -j$(nproc)
+```
+*Note: The `benchmark_benchx_crdb` target is configured to use C++20 to support `libpqxx` 8.0 natively on MacOS.*
 
+**Docker / Linux**:
 To create a Docker image of the CRDB benchmark script:
 
-`cd crdb`
-
-Build the Docker image
-
-`docker build -t omraz/seq_eval:crdb_benchmark .`
+`docker build -t omraz/seq_eval:crdb_benchmark -f crdb/Dockerfile .`
 
 Push the image to the repo:
 
@@ -209,6 +240,23 @@ ALTER PARTITION p8 OF TABLE usertable CONFIGURE ZONE USING
 -- Scatter moves the physical ranges to match the constraints immediately
 ALTER TABLE usertable SCATTER;
 
+### Running Fault Tolerance Experiments
+
+Fault tolerance experiments (which run for 120 seconds by default) require manual intervention to simulate a node failure.
+
+1. Start the experiment on the client machine using: `python3 tools/run_config_on_remote.py -i omraz/seq_eval:crdb_benchmark -m ubuntu@54.193.108.232 -s fault_tolerance -w ycsb -c aws/conf_files/ycsb/aws_ycsb_crdb.conf -u ubuntu -bl True -db crdb -d 120 2>&1 | tee scenario_$(date +"%d-%m-%y_%H-%M-%S").log`. We use a longer duration than usual since we need to give the system 10-20s to warm up properly, and then we kill the node after 15s. We then restart the node after another ~30s.
+2. SSH into the node you wish to simulate the failure on (e.g., the prime node).
+3. Stop the CockroachDB docker container to kill the server:
+   ```bash
+   sudo docker stop crdb-node
+   ```
+4. After some time (e.g., 30 seconds), restart the container to bring the node back online:
+   ```bash
+   sudo docker start crdb-node
+   ```
+
+For the whole region failure simulation, we instead stop all nodes in that region.
+
 ## Running TPC-C
 
 The `crdb/manage_crdb.py` script can launch and tear down a CRDB cluster
@@ -221,13 +269,14 @@ OR on AWS:
 
 `python3 crdb/manage_crdb.py --action start --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws -cp 16 -me 128`
 
-For Varying Hardware scenario
+For the Resource Allocation scenario:
 `python3 crdb/manage_crdb.py --action start --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws -cp 8 -me 32`   m5.2xlarge
 `python3 crdb/manage_crdb.py --action start --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws -cp 8 -me 64`   r5.2xlarge
 `python3 crdb/manage_crdb.py --action start --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws -cp 16 -me 64`  m5.4xlarge
 `python3 crdb/manage_crdb.py --action start --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws -cp 16 -me 128` r5.4xlarge (default)
 `python3 crdb/manage_crdb.py --action start --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws -cp 32 -me 128` m6i8xlarge
 
+To stop the CRDB cluster:
 `python3 crdb/manage_crdb.py --action stop --config aws/aws_crdb.json --license crdb/crdb_license.json -w tpcc -u ubuntu -e aws`
 
 The `populate_tpcc()` function will use CRDB's builtin workload preparation tool to prepopulate the TPC-C tables. The (not yet working) `apply_tpcc_geo_partitioning()` function should partition the data across the regions in the CRDB cluster.
@@ -528,3 +577,90 @@ Then run the experiment with something static like:
 
 And change the output file directory name after.
 
+## Running BenchX
+
+Build and push the CRDB benchmark image. Note you must compile it on the target machine architecture otherwise there will be a mismatch!
+
+```bash
+docker build -t omraz/seq_eval:crdb_benchmark -f crdb/Dockerfile .
+docker push omraz/seq_eval:crdb_benchmark
+```
+
+To test locally (on Mac):
+
+1. **Spawn a single local CRDB node:**
+
+```bash
+docker run -d --name crdb-node -p 26257:26257 -p 8080:8080 cockroachdb/cockroach:v23.1.5 start-single-node --insecure
+```
+
+2. **Populate it with a subset of the TPCC data (BenchX data):**
+
+```bash
+docker exec crdb-node ./cockroach workload init tpcc --warehouses=13 --db=geo_bench --drop 'postgresql://root@localhost:26257?sslmode=disable'
+```
+
+3. **Launch the BenchX benchmark container:**
+
+```bash
+# We use host.docker.internal to let the container reach the host's forwarded port
+docker run -d --name crdb-client omraz/seq_eval:crdb_benchmark ./benchmark_benchx_crdb host.docker.internal 100 10 1 1 0 'warehouses=12;dependent_percent=50:50:50:50:50;fsh=0:0:0:0:0;intensity=5:5:5:5:5;skew=0.0:0.0:0.0:0.0:0.0;sh_only=0;mh=0:0:0:0:0;mh_zipf=0;mix=20:20:20:20:20;homes=2;lsh=100:100:100:100:100;sp_partition=-1' 0
+```
+
+Note: make sure to rerun Step 2 to repopulate the database and avoid conflicts with inserts & deletes from the previous run.
+
+4. **Collect the log and CSV files:**
+
+```bash
+docker logs crdb-client > benchmark_container.log 2>&1
+docker cp crdb-client:/app/transactions.csv ./transactions.csv
+```
+
+### Running BenchX on the ST machines:
+
+1. **Stop and clean the cluster:**
+   
+Ensure any ghost instances are killed and the `/dev/shm/cockroach-data` directory is wiped.
+```bash
+python3 crdb/manage_crdb.py --action stop --config crdb/tu_cluster_crdb.json -u omraz -p <your_sudo_password>
+```
+
+2. **Start the CockroachDB cluster (and populate the database):**
+
+This command starts the nodes across all instances defined in your config, initializes the cluster, populates the data for the specified workload, builds the required indexes, and applies the geo-partitions.
+```bash
+python3 crdb/manage_crdb.py --action start --config crdb/tu_cluster_crdb.json --license crdb/crdb_license.json -w benchx -u omraz -p <your_sudo_password>
+```
+
+3. **Run the experiment:**
+```bash
+python3 tools/run_config_on_remote.py -i omraz/seq_eval:crdb_benchmark -e st -c examples/st_ips.json -w benchx -db crdb -sc baseline -u ubuntu
+```
+
+To enter the DB and check what's inside:
+```bash
+docker exec -it crdb-node ./cockroach sql --insecure
+```
+
+### Checking Database Health and Status
+If you want to manually verify that the TPC-C data was fully populated and the indexes were created successfully (especially since populating 1200 warehouses takes 15-30 minutes and could time out), you can run the following SQL queries inside the CockroachDB shell:
+
+1. **Check if the indexes exist:**
+```sql
+USE geo_bench;
+SHOW INDEXES FROM history;
+```
+*You should see `history_idx` listed. If it's not there, the `CREATE INDEX` command failed or was interrupted.*
+
+2. **Check if there are any pending schema changes (like a background index build):**
+```sql
+SHOW JOBS;
+```
+*If an index is currently being built in the background, you'll see a running job here.*
+
+3. **Check if the warehouse population finished:**
+```sql
+USE geo_bench;
+SELECT count(*) FROM district;
+```
+*Since each warehouse has 10 districts, 1200 warehouses should give you exactly 12,000 rows. If it's less, the `workload init` command was interrupted before finishing!*

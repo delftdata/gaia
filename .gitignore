@@ -1,5 +1,6 @@
 # VS Code
 .vscode
+.cache
 .DS_Store
 !.vscode/cmake-variants.json
 
@@ -70,6 +71,7 @@ venv.bak/
 output/
 data/
 logs/
+deneva/logs/
 keys/
 !keys/.gitkeep
 
@@ -78,11 +80,18 @@ build/*
 
 # GitHub username & token
 aws/github_credentials.json
-#aws/conf_files/*/*.conf
-#aws/conf_files/*/*/*.conf
+
+# AWS-generated configuration and instance files
+aws/conf_files/
+aws/aws_crdb_public.json
+aws/aws_crdb.json
+aws/aws_spanner_public.json
+aws/aws_spanner.json
+aws/ips.json
 
 # CRDB license file
 crdb/crdb_license.json
+crdb/tracing/cockroach-data-tracing/
 
 # Utilization logging file
 utilization.csv
@@ -99,3 +108,5 @@ plots/raw_data/**
 !plots/raw_data/*/
 !plots/raw_data/*/.gitkeep
 
+# Explicitly ignore .DS_Store everywhere, even in !plots/*
+**/.DS_Store

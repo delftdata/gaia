@@ -45,22 +45,40 @@ The `manage_spanner.py` script automates the deployment and initialization of th
 
 **Start the Cluster:**
 ```bash
-python3 spanner/manage_spanner.py --action start -c spanner/tu_cluster_spanner.json -u <ssh_user>
+python3 spanner/manage_spanner.py --action start -c spanner/tu_cluster_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -cp 16 -me 128 -w ycsb -u omraz | tee spanner_start_$(date +"%d-%m-%y_%H-%M-%S").log
 ```
 OR on AWS:
 ```bash
-python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -u ubuntu -cp 16 -me 128
+python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -cp 16 -me 128 -w ycsb -u ubuntu
 ```
 *This command pulls the Spanner Omni image, creates a persistent Docker volume, and launches the container on every node defined in the cluster JSON config. It will also initialize a `geo-bench` database on the primary node.*
 
-**Populate the Database (YCSB):**
+For the Resource Allocation scenario:
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -w ycsb -u ubuntu -cp 8 -me 32`   m5.2xlarge
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -w ycsb -u ubuntu -cp 8 -me 64`   r5.2xlarge
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -w ycsb -u ubuntu -cp 16 -me 64`  m5.4xlarge
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -w ycsb -u ubuntu -cp 16 -me 128` r5.4xlarge (default)
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/ycsb/aws_ycsb_spanner.conf -w ycsb -u ubuntu -cp 32 -me 126` m6i8xlarge
+
+**Populate the Database:**
 ```bash
-python3 spanner/manage_spanner.py --action populate -c spanner/tu_cluster_spanner.json -u <ssh_user>
+python3 spanner/manage_spanner.py --action populate -c spanner/tu_cluster_spanner.json -w ycsb -r 10000000 -u omraz | tee spanner_start_$(date +"%d-%m-%y_%H-%M-%S").log
 ```
 OR on AWS:
 ```bash
-python3 spanner/manage_spanner.py --action populate -c aws/aws_spanner.json -u ubuntu
+python3 spanner/manage_spanner.py --action populate -c aws/aws_spanner.json -w ycsb -r 10000000 -u ubuntu
 ```
+
+For TPCC:
+`python3 spanner/manage_spanner.py --action start -c spanner/tu_cluster_spanner.json -wc examples/tpcc/tu_cluster_tpcc_spanner.conf -cp 16 -me 128 -w tpcc -u omraz`
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/tpcc/aws_tpcc_spanner.conf -w tpcc -u ubuntu -cp 16 -me 128`
+
+For the Resource Allocation scenario:
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/tpcc/aws_tpcc_spanner.conf -w tpcc -u ubuntu -cp 8 -me 64`   r5.2xlarge
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/tpcc/aws_tpcc_spanner.conf -w tpcc -u ubuntu -cp 16 -me 64`  m5.4xlarge
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/tpcc/aws_tpcc_spanner.conf -w tpcc -u ubuntu -cp 16 -me 128` r5.4xlarge (default)
+`python3 spanner/manage_spanner.py --action start -c aws/aws_spanner.json -wc aws/conf_files/tpcc/aws_tpcc_spanner.conf -w tpcc -u ubuntu -cp 32 -me 126` m6i8xlarge
+
 *Connects directly to the Spanner Omni emulator API (bypassing GCP auth) and efficiently populates the `usertable` with 10 million rows using batch insertions.*
 
 **Stop and Clean the Cluster:**
@@ -81,6 +99,18 @@ To view the active Spanner pods (or nodes/services) running on a host machine, y
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get pods -n spanner-ns
 ```
 
+To see the resource usage (CPU and memory) of the Spanner pods in real-time, similar to `docker stats`, you can use the Kubernetes metrics server:
+
+```bash
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl top pods -n spanner-ns
+```
+
+To verify the CPU and memory **limits** allocated to the pods, you can describe a specific pod (or just output the limits directly):
+
+```bash
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get pods -n spanner-ns -o custom-columns="NAME:.metadata.name,CPU-LIMIT:.spec.containers[*].resources.limits.cpu,MEM-LIMIT:.spec.containers[*].resources.limits.memory"
+```
+
 ## Inspecting the Data
 
 Unlike CockroachDB, Spanner Omni does not bundle a standard SQL CLI directly into the container. However, we can inspect the contents of the database on the ST cluster using Python:
@@ -95,6 +125,13 @@ with database.snapshot() as snapshot:
     results = snapshot.execute_sql("SELECT * FROM usertable LIMIT 5")
     for row in results:
         print(row)
+```
+
+## TPC-C Loading progress
+
+Since Spanner Omni does not support the (comercial) batch loading, it is a lot slower 3-4h to load. To check the progress we use the helper script. Note this only works on the primary server node.
+```bash
+python spanner/check_max.py
 ```
 
 ## Running Benchmarks
@@ -124,6 +161,9 @@ python3 spanner/admin.py --action collect_client -co aws/conf_files/ycsb/aws_ycs
 Use the following command to run a full YCSB scenario on Spanner:
 
 `python3 tools/run_config_on_remote.py -w ycsb -c examples/ycsb/tu_cluster_ycsb_spanner.conf -u omraz -db spanner -s scalability -i omraz/seq_eval:spanner_benchmark`
+
+For TPC-C:
+`python3 tools/run_config_on_remote.py -w tpcc -c examples/tpcc/tu_cluster_tpcc_spanner.conf -u omraz -db spanner -s scalability -i omraz/seq_eval:spanner_benchmark`
 
 ### Running Fault Tolerance Experiments
 

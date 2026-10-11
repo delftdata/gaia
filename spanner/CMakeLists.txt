@@ -18,3 +18,13 @@ target_link_libraries(benchmark_ycsb_spanner
     glog::glog
     pthread
 )
+
+add_executable(benchmark_tpcc_spanner benchmark_tpcc_spanner.cpp)
+
+target_link_libraries(benchmark_tpcc_spanner
+    PRIVATE
+    google-cloud-cpp::spanner
+    gflags
+    glog::glog
+    pthread
+)

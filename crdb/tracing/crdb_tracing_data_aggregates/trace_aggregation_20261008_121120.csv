@@ -1,0 +1,77 @@
+Operation Name,Count,% Total,% Self,Avg Time (ms),Total Time (ms),Self Time (ms)
+stats.Refresher: maybeRefreshStats,1,999.61%,927.65%,32333.89,32333.89,30006.11
+flow,724,142.58%,1.88%,6.37,4611.86,60.97
+sql txn,900,100.00%,4.32%,3.59,3234.65,139.60
+sql query,714,93.20%,2.41%,4.22,3014.80,77.88
+flow coordinator,713,83.99%,0.13%,3.81,2716.79,4.08
+materializer,574,81.92%,0.08%,4.62,2649.80,2.52
+traced statement,34,70.38%,0.18%,66.96,2276.57,5.68
+columnarizer,160,69.79%,0.08%,14.11,2257.45,2.63
+create-stats,10,68.50%,0.05%,221.57,2215.66,1.72
+create statistics,10,68.25%,65.69%,220.76,2207.58,2124.98
+sample aggregator,10,56.70%,45.15%,183.41,1834.10,1460.50
+sampler,9,35.67%,6.06%,128.20,1153.83,196.08
+table reader,9,29.61%,25.83%,106.42,957.75,835.59
+txn coordinator send,1204,21.42%,1.01%,0.58,693.02,32.67
+colbatchscan,621,20.42%,10.79%,1.06,660.39,349.15
+dist sender send,1204,20.41%,2.79%,0.55,660.35,90.20
+/cockroach.roachpb.Internal/Batch,1296,18.02%,17.71%,0.45,582.80,572.75
+AUTO CREATE STATS-1216950655976505345,1,16.65%,0.02%,538.62,538.62,0.63
+AUTO CREATE STATS-1216950650862501889,1,13.21%,0.03%,427.30,427.30,0.99
+AUTO CREATE STATS-1216950652937469953,1,10.87%,0.29%,351.62,351.62,9.25
+update-job,48,9.46%,0.08%,6.38,306.16,2.72
+AUTO CREATE STATS-1216950655274778625,1,6.10%,0.02%,197.46,197.46,0.53
+AUTO CREATE STATS-1216950657797193729,1,5.86%,0.02%,189.47,189.47,0.67
+list-tenants,38,5.55%,0.91%,4.72,179.55,29.40
+write-job-info,78,5.42%,0.03%,2.25,175.22,0.97
+AUTO CREATE STATS-1216950652344303617,1,5.07%,0.02%,164.13,164.13,0.62
+delete-statistics,120,4.79%,0.27%,1.29,154.82,8.58
+optimizer,713,4.77%,4.27%,0.22,154.45,138.28
+count,344,4.65%,0.12%,0.44,150.37,3.90
+select-job,48,4.51%,0.25%,3.04,145.98,7.93
+colindexjoin,63,3.74%,0.01%,1.92,121.04,0.48
+acquire-lease,46,2.89%,0.77%,2.03,93.40,24.79
+insert-statistic,110,2.84%,0.11%,0.83,91.85,3.49
+prepare stmt,666,2.45%,2.36%,0.12,79.32,76.42
+write-job-info-delete,78,2.34%,0.11%,0.97,75.84,3.49
+AUTO CREATE STATS-1216950654992056321,1,2.32%,0.02%,75.15,75.15,0.52
+get-table-statistics,63,2.09%,0.40%,1.07,67.61,13.07
+AUTO CREATE STATS-1216950654731157505,1,1.89%,0.02%,61.11,61.11,0.70
+AUTO CREATE STATS-1216950654477139969,1,1.84%,0.02%,59.47,59.47,0.73
+AUTO CREATE STATS-1216950654164566017,1,1.77%,0.02%,57.09,57.09,0.59
+write-job-info-insert,78,1.71%,0.09%,0.71,55.27,2.81
+commit sql txn,301,1.67%,0.06%,0.18,54.12,1.85
+check-claim-session,60,1.33%,0.08%,0.72,43.14,2.62
+delete range,78,1.29%,0.04%,0.54,41.86,1.22
+load-job,9,1.26%,0.01%,4.53,40.73,0.37
+find-running-jobs-of-type,19,1.06%,0.04%,1.81,34.41,1.42
+get-job-info,18,1.06%,0.00%,1.91,34.34,0.10
+job-info-get,18,1.06%,0.03%,1.90,34.24,0.92
+kv.DistSender: sending partial batch,92,1.05%,0.52%,0.37,33.80,16.77
+expire-sessions,5,0.93%,0.07%,6.00,29.98,2.32
+job-update,19,0.67%,0.02%,1.14,21.64,0.72
+get-previous-replication-constraint-stats,1,0.62%,0.01%,20.08,20.08,0.24
+cancel/pause-requested,5,0.61%,0.04%,3.94,19.70,1.15
+refresh-table-stats,10,0.36%,0.05%,1.17,11.69,1.50
+run,6,0.33%,0.00%,1.76,10.55,0.14
+job-row-insert,10,0.32%,0.01%,1.02,10.23,0.37
+local proposal,175,0.31%,0.31%,0.06,10.05,10.05
+poll-jobs-metrics-job,1,0.28%,0.02%,9.17,9.17,0.56
+stmt-diag-poll,3,0.27%,0.06%,2.92,8.76,2.01
+timestamp-upsert-replication-constraint-stats,1,0.21%,0.01%,6.92,6.92,0.22
+load-job-query,9,0.19%,0.01%,0.67,6.02,0.39
+select-running/get-claimed-jobs,1,0.18%,0.03%,5.87,5.87,0.83
+claim-jobs,1,0.18%,0.01%,5.82,5.82,0.34
+get-previous-replication-critical-localities,1,0.16%,0.00%,5.21,5.21,0.12
+get-previous-replication-stats,1,0.15%,0.00%,5.00,5.00,0.10
+job-columns-get,10,0.15%,0.01%,0.50,4.96,0.47
+protectedts-GetMetadata,1,0.08%,0.01%,2.46,2.46,0.24
+timestamp-upsert-replication-stats,1,0.07%,0.01%,2.31,2.31,0.21
+filterer,1,0.06%,0.00%,1.98,1.98,0.05
+timestamp-upsert-replication-critical-localities,1,0.05%,0.00%,1.51,1.51,0.09
+values,123,0.04%,0.04%,0.01,1.38,1.38
+protectedts-GetRecords,1,0.04%,0.00%,1.33,1.33,0.14
+sql.rowPusher: send rows,10,0.03%,0.03%,0.11,1.09,1.09
+ordered sync,1,0.03%,0.00%,1.05,1.05,0.01
+virtual table,10,0.03%,0.00%,0.10,0.97,0.11
+TOTAL,11699,-,1123.61%,-,68555.99,36344.78
