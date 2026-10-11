@@ -1,6 +1,6 @@
 # Gaia
 
-Gaia is a novel benchmarking framework for geo-distributed OLTP databases. It provides a set of scenarios (Varying Input Throughput, Resource Allocation, Access Patterns, Skew, Network Latency & Jitter, Packet Loss) and metrics (Throughput, Latency, Latency Breakdown, Aborts, Data Transfers, Cost per Transaction, Resource Utilization), to obtain a comprehensive understanding of the capabilities of the systems under test.
+Gaia is a novel benchmarking framework for geo-distributed OLTP databases. It provides a set of three deployment scenarios (Varying input throughput, Resource allocation, Server geo-distribution), two benchmark-specific scenarios (Access patterns, Access skew), and three resilience scenarios (Network latency & jitter, Packet loss, Fault tolerance). Gaia also provides a comprehensive set of metrics (Throughput, Latency, Latency Breakdown, Aborts, Data Transfers, Cost per Transaction, Resource Utilization) to obtain a comprehensive understanding of the capabilities of the systems under test.
 
 Gaia is built on top of the Detock codebase as that already provides abstractions for four SOTA systems under the same codebase implementation.
 
@@ -12,11 +12,22 @@ Gaia is built on top of the Detock codebase as that already provides abstraction
 
 To run Gaia, first compile using the instructions in [Build.md](Build.md). After compilation, you can spin up a database service. Instructions to spin up the database service are provided in [tools/README.md](tools/README.md). Finally you can run experiments, and extract results, and plot the results using those instructions.
 
-For further experiments with CockroachDB, see instructions in [crdb/README.md](crdb/README.md)
-
-For further experiments with Spanner Omni, see instructions in [spanner/README.md](spanner/README.md)
+For experiments with Spanner and CockroachDB, see instructions in [spanner/README.md](spanner/README.md) and [crdb/README.md](crdb/README.md) respectively.
 
 For running experiments on AWS, refer to [aws/README.md](aws/README.md) which contains scripts how to spawn up and set up the necessary AWS VMs.
+
+## Tracing and Execution Overheads
+
+To understand the internal bottlenecks of the distributed databases (e.g., why Spanner and CRDB have high distributed coordination overheads compared to academic prototypes), Gaia includes built-in tracing and statistics extraction scripts.
+
+**Google Cloud Spanner:**
+- See `spanner/tracing/` for tools to trace query execution, lock contention, and transaction commit overheads. 
+- You can run the local tracing benchmark on Spanner Omni using `./spanner/tracing/run_local_mac_tracing_test.sh`. This spins up a local Omni container, populates a test schema, executes a heavy YCSB workload via Python, and extracts deep performance insights.
+- The extraction script dumps aggregated CSV reports separating CPU Execution time vs Wait/Coordination overhead by aggressively querying Spanner's internal `SPANNER_SYS.QUERY_STATS_TOP_MINUTE`, `TXN_STATS_TOP_MINUTE`, and `LOCK_STATS_TOP_MINUTE` tracking tables.
+
+**CockroachDB:**
+- See `crdb/tracing/` for tools (e.g., `aggregate_traces.py`) that parse and aggregate statement execution tracing data to explicitly quantify the percentage of distributed consensus/raft overhead in CockroachDB.
+
 
 ## Directory Structure
 
@@ -63,8 +74,8 @@ For running experiments on AWS, refer to [aws/README.md](aws/README.md) which co
 |--- Helper scripts to run expeiments. 'tools/run_confug_on_remote.py' is the entry point to running all experiments.
 |- workload/
 |--- Other setup for TPC-C, cockroachDB, remastering experiments, and for novel workloads.
-|- build_detock.sh
-|--- Script for building the database from source and creating a Docker image.
+|- ACID_Compliance.md
+|--- Documentation for the ACID/consistency/isolation test harness.
 |- build_detock.sh
 |--- Script for building the database from source and creating a Docker image.
 ```
