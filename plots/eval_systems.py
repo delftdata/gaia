@@ -197,6 +197,98 @@ def make_plot(plot='baseline', workload='ycsb', env='st', latency_percentiles=[5
                     ax.set_yscale('log')
                     
         ax.set_title(subplot_title)
+
+        if plot == 'baseline' and metric == 'throughput' and not ('relative_numbers' in locals() and relative_numbers):
+            if workload == 'ycsb':
+                ax.annotate(
+                    'SLOG & Detock\n' + r'$\mathbf{\downarrow\ \sim 3.5\times\ drop}$',
+                    xy=(28, 50000), xytext=(72, 53000),
+                    arrowprops=dict(
+                        arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                        connectionstyle='arc3,rad=-0.08',
+                        color='#b03a2e', lw=1.8
+                    ),
+                    fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+                )
+            elif workload == 'tpcc':
+                ax.annotate(
+                    'SLOG & Detock\n' + r'$\mathbf{\downarrow\ \sim 7\times\ drop}$',
+                    xy=(26, 17500), xytext=(72, 17500),
+                    arrowprops=dict(
+                        arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                        connectionstyle='arc3,rad=0.0',
+                        color='#b03a2e', lw=1.8
+                    ),
+                    fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+                )
+
+        if plot == 'baseline' and metric == 'latency' and workload == 'tpcc' and not ('relative_numbers' in locals() and relative_numbers):
+            ax.annotate(
+                'SLOG & Detock\n' + r'$\mathbf{\uparrow\ \sim 10\times\ p50\ spike}$',
+                xy=(51, 30), xytext=(72, 3.8),
+                arrowprops=dict(
+                    arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                    connectionstyle='arc3,rad=-0.08',
+                    color='#b03a2e', lw=1.8
+                ),
+                fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+            )
+
+        if plot == 'network' and metric == 'throughput':
+            if workload == 'ycsb':
+                ax.annotate(
+                    'SLOG & Detock\n' + r'$\mathbf{\downarrow\ \sim 6.5\times\ drop}$',
+                    xy=(260, 0.70), xytext=(450, 1.45),
+                    arrowprops=dict(
+                        arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                        connectionstyle='arc3,rad=0.0',
+                        color='#b03a2e', lw=1.8
+                    ),
+                    fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+                )
+            elif workload == 'tpcc':
+                ax.annotate(
+                    'SLOG & Detock\n' + r'$\mathbf{\downarrow\ \sim 10\times\ drop}$',
+                    xy=(160, 0.15), xytext=(440, 1.05),
+                    arrowprops=dict(
+                        arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                        connectionstyle='arc3,rad=0.05',
+                        color='#b03a2e', lw=1.8
+                    ),
+                    fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+                )
+
+        if plot == 'packet_loss' and metric == 'throughput':
+            if workload == 'ycsb':
+                ax.annotate(
+                    'SLOG & Detock\n' + r'$\mathbf{\downarrow\ \sim 8\times\ drop}$',
+                    xy=(2.2, 0.36), xytext=(7.2, 0.78),
+                    arrowprops=dict(
+                        arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                        connectionstyle='arc3,rad=0.0',
+                        color='#b03a2e', lw=1.8
+                    ),
+                    fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+                )
+            elif workload == 'tpcc':
+                ax.annotate(
+                    'SLOG & Detock\n' + r'$\mathbf{\downarrow\ \sim 10\times\ drop}$',
+                    xy=(2.2, 0.40), xytext=(7.2, 0.70),
+                    arrowprops=dict(
+                        arrowstyle='-|>,head_width=0.35,head_length=0.55',
+                        connectionstyle='arc3,rad=0.0',
+                        color='#b03a2e', lw=1.8
+                    ),
+                    fontsize=7.5, ha='center', va='center', color='#1a1a1a',
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='#ffffff', edgecolor='#b03a2e', lw=0.85, alpha=0.95)
+                )
+
         if env != 'aws' or workload != 'ycsb':
             ax.set_xlabel(x_lab)
         ax.set_ylabel(y_label)
